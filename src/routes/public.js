@@ -110,6 +110,7 @@ r.post('/searches', async (req, res) => {
 
 r.get('/properties/:id', optionalAuth, async (req, res) => {
   const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) throw notFound('Bien');
   const out = await loadDetail(id, { includePrivate: req.auth?.role === 'admin' });
   if (!out) throw notFound('Bien');
   const { row, detail } = out;
