@@ -15,6 +15,10 @@ const P: Record<string, string> = {
   bag: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0',
   cam: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   back: 'M19 12H5M12 19l-7-7 7-7',
+  doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+  upload: 'M12 16V4M6 10l6-6 6 6M4 20h16',
+  download: 'M12 4v12M6 10l6 6 6-6M4 20h16',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
 };
 export const Icon = ({ n, s = 18 }: { n: string; s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={P[n]} /></svg>

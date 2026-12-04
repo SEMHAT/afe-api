@@ -63,6 +63,17 @@ export function AuthImg({ src, ...p }: React.ImgHTMLAttributes<HTMLImageElement>
   return <img {...p} src={url} />;
 }
 
+export async function downloadPrivate(src: string, fallbackName = 'document') {
+  const r = await fetch(src, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!r.ok) throw new Error('Téléchargement impossible');
+  const cd = r.headers.get('content-disposition') || '';
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+  const name = m ? decodeURIComponent(m[1]) : fallbackName;
+  const url = URL.createObjectURL(await r.blob());
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
 export async function openPrivate(src: string) {
   const r = await fetch(src, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   const b = await r.blob();

@@ -45,3 +45,13 @@ td{padding:11px 12px;border-bottom:1px solid #F2ECE1;vertical-align:middle}tr:la
 .msg{max-width:72%;padding:9px 12px;border-radius:14px;background:#fff;border:1px solid var(--line);white-space:pre-line}.msg.me{align-self:flex-end;background:var(--g);color:#fff;border-color:var(--g)}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#EFE9DE}
 .check{display:flex;gap:9px;align-items:center;padding:7px 0}.check input{width:18px;height:18px;accent-color:var(--g)}
+.doc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.doc{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;transition:box-shadow .2s,border-color .2s}
+.doc:hover{border-color:#d8cdb9;box-shadow:0 8px 24px -16px #0003}
+.doc .ext{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:11px;color:#fff;flex:none}
+.md{line-height:1.65;font-size:15px;max-width:860px}.md h1{font-size:28px;margin:4px 0 14px}.md h2{font-size:21px;margin:26px 0 10px}.md h3{font-size:17px;margin:20px 0 8px}
+.md table{margin:12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}.md th,.md td{border-bottom:1px solid var(--line);font-size:13.5px}.md th{background:#FAF6EF;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+.md blockquote{margin:12px 0;padding:10px 14px;border-left:4px solid var(--s);background:#FFF9EC;border-radius:0 10px 10px 0}.md code{background:#F2ECE1;padding:1px 5px;border-radius:5px}.md pre{background:#F2ECE1;padding:12px;border-radius:10px;overflow:auto}.md a{color:var(--g);text-decoration:underline}
+.editor{display:grid;grid-template-columns:1fr 1fr;gap:12px}.editor textarea{min-height:62vh;font:13.5px/1.55 ui-monospace,Menlo,monospace;resize:vertical}
+@media(max-width:1000px){.editor{grid-template-columns:1fr}}
+@media print{.side,.no-print{display:none!important}.layout{display:block}.main{padding:0}.card{border:0}}

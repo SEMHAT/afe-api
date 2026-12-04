@@ -260,3 +260,38 @@ CREATE TABLE IF NOT EXISTS leads (
   status      TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','converted','dismissed')),
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Documents de l'équipe : textes modifiables (markdown) ou fichiers, avec historique des versions
+CREATE TABLE IF NOT EXISTS documents (
+  id           SERIAL PRIMARY KEY,
+  title        TEXT NOT NULL,
+  category     TEXT NOT NULL DEFAULT 'Divers',
+  description  TEXT,
+  kind         TEXT NOT NULL CHECK (kind IN ('text','file')),
+  content      TEXT,
+  filename     TEXT,
+  mime         TEXT,
+  size_bytes   INTEGER NOT NULL DEFAULT 0,
+  data         BYTEA,
+  version      INTEGER NOT NULL DEFAULT 1,
+  pinned       BOOLEAN NOT NULL DEFAULT false,
+  created_by   INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+  updated_by   INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS document_versions (
+  id           SERIAL PRIMARY KEY,
+  document_id  INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  version      INTEGER NOT NULL,
+  title        TEXT NOT NULL,
+  content      TEXT,
+  filename     TEXT,
+  mime         TEXT,
+  size_bytes   INTEGER NOT NULL DEFAULT 0,
+  data         BYTEA,
+  note         TEXT,
+  created_by   INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS document_versions_doc_idx ON document_versions(document_id, version DESC);

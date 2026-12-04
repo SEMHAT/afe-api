@@ -250,3 +250,26 @@ test('site public : pages, demande propriétaire, liste iPhone, réseaux sociaux
   const h = await api().get('/').expect(200);
   assert.match(h.text, /facebook\.com\/afe/);
 });
+
+test('documents : texte modifiable avec versions, export Word, fichier, pack zip', async () => {
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  const c = await api().post('/api/admin/documents').set(auth).send({ title: 'Note de test', category: 'Projet', content: '# Note\n\nPremière version' }).expect(201);
+  await api().patch(`/api/admin/documents/${c.body.id}`).set(auth).send({ content: '# Note\n\nDeuxième version' }).expect(200);
+  const d = await api().get(`/api/admin/documents/${c.body.id}`).set(auth).expect(200);
+  assert.equal(d.body.version, 2);
+  assert.equal(d.body.versions.length, 1);
+  const w = await api().get(`/api/admin/documents/${c.body.id}/download?format=docx`).set(auth).buffer(true).parse((res, cb) => { const ch = []; res.on('data', (x) => ch.push(x)); res.on('end', () => cb(null, Buffer.concat(ch))); }).expect(200);
+  assert.equal(w.body.subarray(0, 2).toString(), 'PK');
+  await api().post(`/api/admin/documents/${c.body.id}/versions/${d.body.versions[0].id}/restore`).set(auth).expect(200);
+  const r = await api().get(`/api/admin/documents/${c.body.id}`).set(auth).expect(200);
+  assert.match(r.body.content, /Première/);
+  await api().post('/api/admin/documents/upload').set(auth).field('category', 'Finances').attach('file', Buffer.from('a;b\n1;2'), { filename: 'budget.csv', contentType: 'text/csv' }).expect(201);
+  await api().post('/api/admin/documents/upload').set(auth).attach('file', Buffer.from('<script>'), { filename: 'x.html', contentType: 'text/html' }).expect(415);
+  const { zipSync, strToU8 } = await import('fflate');
+  const zip = zipSync({ 'manifest.json': strToU8(JSON.stringify({ documents: [{ kind: 'text', file: 'a.md', title: 'Importé', category: 'Projet' }] })), 'a.md': strToU8('# Importé') });
+  const im = await api().post('/api/admin/documents/import').set(auth).attach('file', Buffer.from(zip), { filename: 'pack.zip', contentType: 'application/zip' }).expect(200);
+  assert.equal(im.body.created, 1);
+  const l = await api().get('/api/admin/documents').set(auth).expect(200);
+  assert.ok(l.body.items.length >= 3);
+  await api().get('/api/admin/documents').expect(401);
+});

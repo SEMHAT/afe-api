@@ -17,6 +17,7 @@ import Payments from './pages/Payments';
 import Team from './pages/Team';
 import Settings from './pages/Settings';
 import Leads from './pages/Leads';
+import Documents, { DocumentPage } from './pages/Documents';
 
 function Login() {
   const { signIn } = useApp();
@@ -66,6 +67,7 @@ function Shell() {
         <N to="/demande" i="search" l="Demande" />
         <div className="sep">Gestion</div>
         <N to="/paiements" i="card" l="Paiements" />
+        <N to="/documents" i="doc" l="Documents" />
         <N to="/equipe" i="team" l="Équipe" />
         {admin && <N to="/reglages" i="cog" l="Réglages" />}
         <div style={{ flex: 1 }} />
@@ -90,6 +92,8 @@ function Shell() {
           <Route path="/demandes-site" element={<Leads />} />
           <Route path="/paiements" element={<Payments />} />
           <Route path="/equipe" element={<Team />} />
+          <Route path="/documents" element={<Documents />} />
+          <Route path="/documents/:id" element={<DocumentPage />} />
           <Route path="/reglages" element={admin ? <Settings /> : <Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

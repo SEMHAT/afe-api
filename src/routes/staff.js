@@ -11,6 +11,7 @@ import { paymentOut, refreshPayment, PAYMENT_LABEL } from '../lib/payments.js';
 import { fedapayMode } from '../lib/fedapay.js';
 import { config } from '../config.js';
 import { runJobs } from '../lib/jobs.js';
+import documentRoutes from './documents.js';
 
 const r = Router();
 r.use(requireAdmin);
@@ -25,6 +26,7 @@ r.use(async (req, _res, next) => {
     next(e);
   }
 });
+r.use(documentRoutes);
 const onlyAdmin = (req, _res, next) => (req.staff.role === 'admin' ? next() : next(new HttpError(403, 'Réservé aux administrateurs')));
 
 r.get('/me', (req, res) => res.json(req.staff));
