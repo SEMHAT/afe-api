@@ -31,6 +31,17 @@ a{color:inherit}.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
 .card{background:#fff;border-radius:20px;padding:20px;box-shadow:0 1px 0 #EBE2D3}
 </style></head><body>${body}</body></html>`;
 
+// Téléchargement de l'app Android (fichier dans public/download)
+const APK = { file: 'Afe-1.1.apk', version: '1.1' };
+const apkPath = () => path.join(pub, 'download', APK.file);
+const apkSize = () => { try { return Math.round(fs.statSync(apkPath()).size / 1048576); } catch { return null; } };
+r.get(['/telecharger', '/telecharger/afe.apk'], (_req, res, next) => {
+  if (!fs.existsSync(apkPath())) return next();
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.download(apkPath(), `Afe-${APK.version}.apk`);
+});
+
 // Accueil public
 r.get('/', async (_req, res) => {
   const [c, s] = await Promise.all([
@@ -48,8 +59,9 @@ r.get('/', async (_req, res) => {
 <div><span class="chip" style="background:rgba(255,255,255,.14);color:#fff">Lomé et tout le Togo</span>
 <h1 style="font-size:clamp(36px,6vw,58px);line-height:1.02;margin:16px 0">Ton chez-toi,<br><span style="color:var(--s)">vérifié.</span></h1>
 <p style="font-size:18px;line-height:1.55;opacity:.9;max-width:460px">Chaque annonce est contrôlée par notre équipe : pièces du propriétaire, titre du bien, visite sur place. Caution et avance affichées, plafonnées à 3 mois comme le veut la loi.</p>
-<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px">${config.apkUrl ? `<a class="btn btn-s" href="${esc(config.apkUrl)}">Télécharger l'app Android</a>` : `<span class="btn btn-s" style="cursor:default">App Android : bientôt sur Google Play</span>`}
-<a class="btn" style="background:rgba(255,255,255,.12);color:#fff" href="https://wa.me/${wa}?text=${encodeURIComponent('Bonjour Afé, je cherche un logement.')}">Écrire sur WhatsApp</a></div></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px">${apkSize() ? `<a class="btn btn-s" href="/telecharger" download>⬇ Télécharger l'app Android</a>` : config.apkUrl ? `<a class="btn btn-s" href="${esc(config.apkUrl)}">Télécharger l'app Android</a>` : `<span class="btn btn-s" style="cursor:default">App Android : bientôt sur Google Play</span>`}
+<a class="btn" style="background:rgba(255,255,255,.12);color:#fff" href="https://wa.me/${wa}?text=${encodeURIComponent('Bonjour Afé, je cherche un logement.')}">Écrire sur WhatsApp</a></div>
+${apkSize() ? `<p style="font-size:13px;opacity:.75;margin-top:12px;max-width:440px;line-height:1.5">Version ${APK.version} · ${apkSize()} Mo. À l'installation, autorise « sources inconnues » quand le téléphone le demande.</p>` : ''}</div>
 <div class="card" style="color:var(--ink)"><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
 <div><div style="font:800 34px 'Bricolage Grotesque'">${c.published}</div><div style="color:var(--mut)">biens vérifiés en ligne</div></div>
 <div><div style="font:800 34px 'Bricolage Grotesque'">${c.zones}</div><div style="color:var(--mut)">quartiers couverts</div></div>
