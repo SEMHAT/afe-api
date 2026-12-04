@@ -84,6 +84,7 @@ r.get('/dashboard', async (req, res) => {
             (SELECT count(*)::int FROM messages WHERE sender = 'owner' AND read_at IS NULL) AS unread_messages,
             (SELECT count(*)::int FROM reports WHERE status = 'open') AS reports,
             (SELECT count(*)::int FROM notifications WHERE status = 'pending') AS whatsapp_queue,
+            (SELECT count(*)::int FROM leads WHERE status = 'new' AND kind = 'owner') AS new_leads,
             (SELECT count(*)::int FROM inspections WHERE status = 'planned') AS planned_visits,
             (SELECT count(*)::int FROM inspections WHERE status = 'planned' AND scheduled_at::date = now()::date) AS visits_today,
             (SELECT count(*)::int FROM properties WHERE status = 'published' AND NOT is_demo
@@ -430,6 +431,9 @@ r.put('/settings', async (req, res) => {
       teamEmail: z.string().email().optional(),
       minRentBudget: z.coerce.number().int().min(0).max(10_000_000).optional(),
       reservationAutoMessage: z.string().max(1000).optional(),
+      social: z
+        .object(Object.fromEntries(['facebook', 'instagram', 'tiktok', 'linkedin', 'x', 'youtube'].map((k) => [k, z.string().trim().max(200).refine((v) => !v || /^https:\/\//.test(v), 'Le lien doit commencer par https://')])))
+        .optional(),
       prices: z
         .object({
           reservationRent: z.coerce.number().int().min(100).max(1_000_000),

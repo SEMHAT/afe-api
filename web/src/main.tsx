@@ -16,6 +16,7 @@ import Quality from './pages/Quality';
 import Payments from './pages/Payments';
 import Team from './pages/Team';
 import Settings from './pages/Settings';
+import Leads from './pages/Leads';
 
 function Login() {
   const { signIn } = useApp();
@@ -61,6 +62,7 @@ function Shell() {
         <N to="/whatsapp" i="send" l="File WhatsApp" n={todo?.whatsapp_queue} />
         <N to="/messages" i="chat" l="Messages" n={todo?.unread_messages} />
         <N to="/proprietaires" i="users" l="Propriétaires" />
+        <N to="/demandes-site" i="home" l="Demandes du site" n={todo?.new_leads} />
         <N to="/demande" i="search" l="Demande" />
         <div className="sep">Gestion</div>
         <N to="/paiements" i="card" l="Paiements" />
@@ -85,6 +87,7 @@ function Shell() {
           <Route path="/proprietaires" element={<Owners />} />
           <Route path="/proprietaires/:id" element={<OwnerPage />} />
           <Route path="/demande" element={<Demand />} />
+          <Route path="/demandes-site" element={<Leads />} />
           <Route path="/paiements" element={<Payments />} />
           <Route path="/equipe" element={<Team />} />
           <Route path="/reglages" element={admin ? <Settings /> : <Navigate to="/" />} />

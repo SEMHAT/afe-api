@@ -240,6 +240,38 @@ r.post('/properties/:id/report', async (req, res) => {
   res.status(201).json({ ok: true });
 });
 
+// ===== Demandes venues du site (propriétaire, liste d'attente iPhone, contact) =====
+const leadLimit = rateLimit({ windowMs: 15 * 60_000, limit: 8, standardHeaders: true, legacyHeaders: false });
+r.post('/leads', leadLimit, async (req, res) => {
+  const b = parse(
+    z.object({
+      kind: z.enum(['owner', 'ios', 'contact']),
+      name: z.string().trim().max(120).optional(),
+      phone,
+      zone: z.string().trim().max(120).optional(),
+      type: z.enum(TYPE_IDS).optional(),
+      objective: z.enum(['rent', 'sale']).optional(),
+      price: z.coerce.number().int().min(0).max(10_000_000_000).optional(),
+      message: z.string().trim().max(1000).optional(),
+      website: z.string().max(0).optional(), // piège à robots : doit rester vide
+    }),
+    req.body
+  );
+  if (b.kind === 'owner' && !b.name) throw new HttpError(400, 'Indique ton nom');
+  const lead = await one(
+    `INSERT INTO leads(kind, name, phone, zone, type, objective, price, message) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [b.kind, b.name || null, b.phone, b.zone || null, b.type || null, b.objective || null, b.price ?? null, b.message || null]
+  );
+  if (b.kind !== 'ios') {
+    const s = await getSettings();
+    const what = b.kind === 'owner'
+      ? `Nouveau propriétaire sur le site : ${b.name} (${b.phone}) veut ${b.objective === 'sale' ? 'vendre' : 'louer'} ${b.type ? b.type.replace('_', '-') : 'un bien'}${b.zone ? ` à ${b.zone}` : ''}${b.price ? `, ${Number(b.price).toLocaleString('fr-FR')} FCFA` : ''}.`
+      : `Message du site de ${b.name || b.phone} : ${b.message || ''}`;
+    await queueWhatsapp({ kind: 'lead', to: s.teamWhatsapp, name: 'Équipe Afé', body: what, refId: lead.id });
+  }
+  res.status(201).json({ ok: true, id: lead.id });
+});
+
 // ===== Recherche vocale : phrase → filtres =====
 const voiceLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
 r.post('/voice/parse', voiceLimit, async (req, res) => {

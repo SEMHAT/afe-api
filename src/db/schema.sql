@@ -245,3 +245,18 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE INDEX IF NOT EXISTS notifications_status_idx ON notifications(status, created_at DESC);
 ALTER TABLE alerts ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE notifications ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+-- Demandes venues du site : propriétaires qui déclarent un bien, liste d'attente iPhone
+CREATE TABLE IF NOT EXISTS leads (
+  id          SERIAL PRIMARY KEY,
+  kind        TEXT NOT NULL CHECK (kind IN ('owner','ios','contact')),
+  name        TEXT,
+  phone       TEXT NOT NULL,
+  zone        TEXT,
+  type        TEXT,
+  objective   TEXT,
+  price       BIGINT,
+  message     TEXT,
+  status      TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','converted','dismissed')),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

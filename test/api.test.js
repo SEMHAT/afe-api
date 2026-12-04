@@ -236,3 +236,17 @@ test('web : accueil, fiche partageable, espace équipe', async () => {
   await api().get('/b/999999').expect(404);
   await api().get('/api/nope').expect(404);
 });
+
+test('site public : pages, demande propriétaire, liste iPhone, réseaux sociaux', async () => {
+  for (const u of ['/', '/biens', '/biens?q=chambre%20%C3%A0%20Adidogom%C3%A9', '/proprietaires', '/vision', '/telecharger', '/confidentialite', '/credits']) await api().get(u).expect(200);
+  await api().get('/nexiste-pas').expect(404);
+  await api().post('/api/leads').send({ kind: 'owner', name: 'Kossi Test', phone: '90112244', type: 'maison', objective: 'rent', zone: 'Agoè' }).expect(201);
+  await api().post('/api/leads').send({ kind: 'ios', phone: '90112255' }).expect(201);
+  await api().post('/api/leads').send({ kind: 'ios', phone: '90112255', website: 'spam' }).expect(400);
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  const l = await api().get('/api/admin/leads?kind=owner').set(auth).expect(200);
+  assert.equal(l.body[0].name, 'Kossi Test');
+  await api().put('/api/admin/settings').set(auth).send({ social: { facebook: 'https://facebook.com/afe', instagram: '', tiktok: '', linkedin: '', x: '', youtube: '' } }).expect(200);
+  const h = await api().get('/').expect(200);
+  assert.match(h.text, /facebook\.com\/afe/);
+});

@@ -227,6 +227,18 @@ r.get('/alerts', async (_req, res) => {
 // Lance tout de suite les tâches automatiques (rappels, alertes)
 r.post('/jobs/run', onlyAdmin, async (_req, res) => res.json(await runJobs()));
 
+// ---------- Demandes du site ----------
+r.get('/leads', async (req, res) => {
+  const kind = req.query.kind ? String(req.query.kind) : null;
+  const { rows } = await query(`SELECT * FROM leads WHERE ($1::text IS NULL OR kind = $1) ORDER BY created_at DESC LIMIT 300`, [kind]);
+  res.json(rows);
+});
+r.patch('/leads/:id', async (req, res) => {
+  const { status } = parse(z.object({ status: z.enum(['new', 'contacted', 'converted', 'dismissed']) }), req.body);
+  await query('UPDATE leads SET status = $2 WHERE id = $1', [Number(req.params.id), status]);
+  res.json({ ok: true });
+});
+
 // ---------- Équipe ----------
 r.get('/team', async (_req, res) => {
   const { rows } = await query(

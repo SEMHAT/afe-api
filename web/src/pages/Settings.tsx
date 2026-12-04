@@ -9,7 +9,7 @@ export default function Settings() {
   if (!s) return <Loading />;
   const save = async () => {
     try {
-      await api('/api/admin/settings', { method: 'PUT', body: { teamWhatsapp: s.teamWhatsapp, teamEmail: s.teamEmail || undefined, minRentBudget: s.minRentBudget, reservationAutoMessage: s.reservationAutoMessage, prices: s.prices } });
+      await api('/api/admin/settings', { method: 'PUT', body: { teamWhatsapp: s.teamWhatsapp, teamEmail: s.teamEmail || undefined, minRentBudget: s.minRentBudget, reservationAutoMessage: s.reservationAutoMessage, prices: s.prices, social: s.social } });
       toast('Réglages enregistrés');
     } catch (e: any) { toast(e.message); }
   };
@@ -33,6 +33,13 @@ export default function Settings() {
           <div className="grid g2">{price('reservationRent', 'Frais de réservation · location')}{price('reservationSale', 'Frais de réservation · vente')}{price('boost7', 'Mise en avant 7 jours')}{price('boost30', 'Mise en avant 30 jours')}</div>
           <div><label className="label">Budget minimum de location affiché</label><input type="number" value={s.minRentBudget} onChange={(e) => setS({ ...s, minRentBudget: Number(e.target.value) })} /></div>
           <div className="muted" style={{ fontSize: 13 }}>Paiement en ligne : {s.paymentsMode ? (s.paymentsMode === 'live' ? 'FedaPay en production' : 'FedaPay en mode test') : 'pas encore connecté (voir Paiements)'}.</div>
+        </div>
+        <div className="card col">
+          <h3 style={{ fontSize: 16 }}>Réseaux sociaux (pied de page du site)</h3>
+          {[['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['linkedin', 'LinkedIn'], ['x', 'X (Twitter)'], ['youtube', 'YouTube']].map(([k, l]) => (
+            <div key={k}><label className="label">{l}</label><input placeholder={`https://…`} value={s.social?.[k] || ''} onChange={(e) => setS({ ...s, social: { ...(s.social || {}), [k]: e.target.value } })} /></div>
+          ))}
+          <div className="muted" style={{ fontSize: 12 }}>Laisse vide pour masquer l’icône. Les liens apparaissent tout de suite sur afe.eledji.com.</div>
         </div>
         <div className="card" style={{ borderColor: '#F1C9BF' }}>
           <h3 style={{ fontSize: 16 }}>Données d'exemple</h3>
