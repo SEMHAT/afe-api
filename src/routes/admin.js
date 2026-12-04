@@ -82,7 +82,14 @@ r.get('/dashboard', async (req, res) => {
     `SELECT (SELECT count(*)::int FROM properties WHERE status = 'pending') AS pending_properties,
             (SELECT count(*)::int FROM reservations WHERE status = 'new') AS new_reservations,
             (SELECT count(*)::int FROM messages WHERE sender = 'owner' AND read_at IS NULL) AS unread_messages,
-            (SELECT count(*)::int FROM reports WHERE created_at >= now() - interval '30 days') AS reports`
+            (SELECT count(*)::int FROM reports WHERE status = 'open') AS reports,
+            (SELECT count(*)::int FROM notifications WHERE status = 'pending') AS whatsapp_queue,
+            (SELECT count(*)::int FROM inspections WHERE status = 'planned') AS planned_visits,
+            (SELECT count(*)::int FROM inspections WHERE status = 'planned' AND scheduled_at::date = now()::date) AS visits_today,
+            (SELECT count(*)::int FROM properties WHERE status = 'published' AND NOT is_demo
+               AND COALESCE(availability_confirmed_at, published_at) < now() - interval '14 days') AS stale,
+            (SELECT count(*)::int FROM properties WHERE is_demo) AS demo_properties,
+            (SELECT coalesce(sum(amount),0)::bigint FROM payments WHERE status = 'approved' AND created_at > date_trunc('month', now())) AS revenue_month`
   );
   const { rows: series } = await query(
     `SELECT to_char(d, 'YYYY-MM-DD') AS day,
@@ -126,7 +133,7 @@ r.post('/properties/:id/approve', async (req, res) => {
   if (!['pending', 'to_fix'].includes(p.status)) throw new HttpError(409, 'Ce bien n’est pas en attente de validation');
   await query(
     `UPDATE properties SET status = 'published', review_note = NULL, verified_at = now(),
-       published_at = COALESCE(published_at, now()), updated_at = now() WHERE id = $1`,
+       published_at = COALESCE(published_at, now()), availability_confirmed_at = now(), updated_at = now() WHERE id = $1`,
     [p.id]
   );
   await notifyOwner(req.auth.id, p.owner_id, p.id, `Bonne nouvelle : « ${p.title} » est vérifié et en ligne sur Afé.`);
@@ -412,7 +419,10 @@ r.get('/searches/stats', async (req, res) => {
 });
 
 // ---------- Réglages et zones ----------
-r.get('/settings', async (_req, res) => res.json(await getSettings()));
+r.get('/settings', async (_req, res) => {
+  const { fedapayMode } = await import('../lib/fedapay.js');
+  res.json({ ...(await getSettings()), paymentsMode: fedapayMode() });
+});
 r.put('/settings', async (req, res) => {
   const b = parse(
     z.object({
@@ -420,6 +430,14 @@ r.put('/settings', async (req, res) => {
       teamEmail: z.string().email().optional(),
       minRentBudget: z.coerce.number().int().min(0).max(10_000_000).optional(),
       reservationAutoMessage: z.string().max(1000).optional(),
+      prices: z
+        .object({
+          reservationRent: z.coerce.number().int().min(100).max(1_000_000),
+          reservationSale: z.coerce.number().int().min(100).max(1_000_000),
+          boost7: z.coerce.number().int().min(100).max(1_000_000),
+          boost30: z.coerce.number().int().min(100).max(1_000_000),
+        })
+        .optional(),
     }),
     req.body
   );

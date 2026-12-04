@@ -28,6 +28,7 @@ export function propertyCard(p) {
     surfaceM2: p.surface_m2,
     status: p.status,
     verified: !!p.verified_at,
+    fieldVerified: !!p.field_verified_at,
     featured: !!(p.featured_until && new Date(p.featured_until) > new Date()),
     isDemo: p.is_demo,
     cover: p.cover_id ? { id: p.cover_id, url: p.cover_url || `/api/media/${p.cover_id}` } : null,
@@ -51,6 +52,8 @@ export function propertyDetail(p, media) {
     depositCompliant:
       p.objective !== 'rent' || ((deposit ?? 0) <= LEGAL_MAX_DEPOSIT_MONTHS && (advance ?? 0) <= LEGAL_MAX_DEPOSIT_MONTHS),
     verifiedAt: p.verified_at,
+    fieldVerifiedAt: p.field_verified_at,
+    availabilityConfirmedAt: p.availability_confirmed_at || p.published_at,
     reviewNote: p.review_note,
     media: media.map(publicMedia),
   };

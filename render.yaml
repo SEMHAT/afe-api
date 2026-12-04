@@ -34,3 +34,7 @@ services:
         generateValue: true
       - key: SEED_DEMO
         value: "true"
+      - key: PUBLIC_URL
+        value: "https://afe.eledji.com"
+      - key: FEDAPAY_SECRET_KEY
+        sync: false

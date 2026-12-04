@@ -156,3 +156,92 @@ CREATE TABLE IF NOT EXISTS settings (
   key    TEXT PRIMARY KEY,
   value  JSONB NOT NULL
 );
+
+-- ===== v2 : données réelles =====
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'admin';   -- admin | agent
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true;
+
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS availability_confirmed_at TIMESTAMPTZ;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS availability_reminded_at TIMESTAMPTZ;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS field_verified_at TIMESTAMPTZ;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS field_verified_by INTEGER REFERENCES admins(id) ON DELETE SET NULL;
+
+ALTER TABLE media DROP CONSTRAINT IF EXISTS media_kind_check;
+ALTER TABLE media ADD CONSTRAINT media_kind_check CHECK (kind IN ('image','video','proof','avatar','attachment','inspection'));
+ALTER TABLE media ADD COLUMN IF NOT EXISTS inspection_id INTEGER;
+ALTER TABLE media ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
+ALTER TABLE media ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'open';     -- open | handled | dismissed
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS handled_at TIMESTAMPTZ;
+
+-- Visites de vérification sur le terrain par un agent Afé
+CREATE TABLE IF NOT EXISTS inspections (
+  id           SERIAL PRIMARY KEY,
+  property_id  INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+  agent_id     INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+  scheduled_at TIMESTAMPTZ NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','done','cancelled')),
+  result       TEXT CHECK (result IN ('ok','issues')),
+  notes        TEXT,
+  done_at      TIMESTAMPTZ,
+  created_by   INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS inspections_sched_idx ON inspections(status, scheduled_at);
+
+-- Paiements Mobile Money (FedaPay)
+CREATE TABLE IF NOT EXISTS payments (
+  id              SERIAL PRIMARY KEY,
+  kind            TEXT NOT NULL CHECK (kind IN ('reservation_fee','boost_7','boost_30')),
+  amount          BIGINT NOT NULL,
+  property_id     INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+  reservation_id  INTEGER REFERENCES reservations(id) ON DELETE SET NULL,
+  owner_id        INTEGER REFERENCES owners(id) ON DELETE SET NULL,
+  payer_name      TEXT,
+  payer_phone     TEXT,
+  provider        TEXT NOT NULL DEFAULT 'fedapay',
+  provider_mode   TEXT,                        -- sandbox | live
+  provider_tx_id  TEXT,
+  payment_url     TEXT,
+  status          TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined','canceled','refunded')),
+  applied_at      TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS payments_created_idx ON payments(created_at DESC);
+
+-- Alertes : recherches enregistrées, prévenues sur WhatsApp
+CREATE TABLE IF NOT EXISTS alerts (
+  id              SERIAL PRIMARY KEY,
+  whatsapp        TEXT NOT NULL,
+  device_id       TEXT,
+  objective       TEXT CHECK (objective IN ('rent','sale')),
+  types           TEXT[] NOT NULL DEFAULT '{}',
+  zone_id         INTEGER REFERENCES zones(id),
+  budget_min      BIGINT,
+  budget_max      BIGINT,
+  active          BOOLEAN NOT NULL DEFAULT true,
+  last_checked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  matches         INTEGER NOT NULL DEFAULT 0,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- File de messages WhatsApp à envoyer par l'équipe (en un clic)
+CREATE TABLE IF NOT EXISTS notifications (
+  id          SERIAL PRIMARY KEY,
+  kind        TEXT NOT NULL,           -- alert_match | availability | reservation | payment
+  to_phone    TEXT NOT NULL,
+  to_name     TEXT,
+  body        TEXT NOT NULL,
+  property_id INTEGER REFERENCES properties(id) ON DELETE CASCADE,
+  ref_id      INTEGER,
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent','dismissed')),
+  sent_by     INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+  sent_at     TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notifications_status_idx ON notifications(status, created_at DESC);
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;

@@ -7,6 +7,8 @@ import { TYPE_IDS } from '../lib/constants.js';
 import { ownerPublic, normalizePhone, propertyRef } from '../lib/format.js';
 import { searchProperties, loadDetail } from '../lib/properties.js';
 import { upload, checkFile, saveFile, LIMITS } from '../lib/upload.js';
+import { getSettings } from '../lib/settings.js';
+import { startPayment } from '../lib/payments.js';
 
 const r = Router();
 r.use(requireOwner);
@@ -265,5 +267,37 @@ export function msgOut(m) {
     attachment: m.attachment_id ? { id: m.attachment_id, url: `/api/media/${m.attachment_id}`, mime: m.attachment_mime } : null,
   };
 }
+
+// ---------- Disponibilité : le propriétaire confirme que le bien est toujours libre ----------
+r.post('/properties/:id/confirm-available', async (req, res) => {
+  const p = await myProperty(req);
+  if (p.status !== 'published') throw new HttpError(409, 'Seuls les biens en ligne se reconfirment');
+  await query('UPDATE properties SET availability_confirmed_at = now(), availability_reminded_at = NULL WHERE id = $1', [p.id]);
+  await query(`UPDATE notifications SET status = 'dismissed' WHERE status = 'pending' AND kind = 'availability' AND property_id = $1`, [p.id]);
+  res.json({ ok: true, confirmedAt: new Date().toISOString() });
+});
+
+// ---------- Mise en avant payante (FedaPay) ----------
+r.post('/properties/:id/boost', async (req, res) => {
+  const b = parse(z.object({ days: z.union([z.literal(7), z.literal(30)]) }), req.body);
+  const p = await myProperty(req);
+  if (p.status !== 'published') throw new HttpError(409, 'Le bien doit être en ligne pour être mis en avant');
+  const o = await one('SELECT first_names, last_name, phone FROM owners WHERE id = $1', [req.auth.id]);
+  const s = await getSettings();
+  const out = await startPayment({
+    kind: b.days === 7 ? 'boost_7' : 'boost_30',
+    amount: b.days === 7 ? s.prices.boost7 : s.prices.boost30,
+    propertyId: p.id,
+    ownerId: req.auth.id,
+    payer: { name: `${o.first_names} ${o.last_name}`, phone: o.phone },
+  });
+  res.status(201).json(out);
+});
+
+r.get('/payments', async (req, res) => {
+  const { rows } = await query('SELECT * FROM payments WHERE owner_id = $1 ORDER BY id DESC LIMIT 50', [req.auth.id]);
+  const { paymentOut } = await import('../lib/payments.js');
+  res.json(rows.map(paymentOut));
+});
 
 export default r;

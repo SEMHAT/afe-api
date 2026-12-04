@@ -179,9 +179,83 @@ export async function seedDemo() {
     ]);
   }
   console.log(`Démo : ${OWNERS.length} propriétaires, ${PROPS.length} annonces d'exemple`);
+  await seedDemoV2();
+}
+
+// Exemples pour l'espace équipe : visites terrain, alertes, file WhatsApp, signalement
+export async function seedDemoV2() {
+  const admin = await one('SELECT id FROM admins ORDER BY id LIMIT 1');
+  const { rows: props } = await query(
+    `SELECT p.id, p.title, p.owner_id, p.type, p.objective, p.price, p.zone_id, z.name AS zone, o.first_names, o.whatsapp
+     FROM properties p JOIN owners o ON o.id = p.owner_id LEFT JOIN zones z ON z.id = p.zone_id
+     WHERE p.is_demo AND p.status = 'published' ORDER BY p.id`
+  );
+  if (!props.length) return;
+  // 3 visites faites et conformes, avec photos géolocalisées
+  for (const [k, p] of props.slice(0, 3).entries()) {
+    const done = new Date(Date.now() - (k + 2) * DAY);
+    const i = await one(
+      `INSERT INTO inspections(property_id, agent_id, scheduled_at, status, result, notes, done_at, created_by, created_at)
+       VALUES ($1,$2,$3,'done','ok',$4,$3,$2,$5) RETURNING id`,
+      [p.id, admin?.id || null, done, 'Bien conforme aux photos. Eau et électricité fonctionnelles, accès par voie latérale praticable.', new Date(done.getTime() - 2 * DAY)]
+    );
+    const m = await one(`SELECT url FROM media WHERE property_id = $1 AND kind = 'image' ORDER BY position LIMIT 2`, [p.id]);
+    for (const u of [m?.url].filter(Boolean)) {
+      await query(
+        `INSERT INTO media(property_id, owner_id, kind, label, mime, size_bytes, url, is_private, inspection_id, lat, lng, created_at)
+         VALUES ($1,$2,'inspection','Photo de visite','image/jpeg',0,$3,true,$4,$5,$6,$7)`,
+        [p.id, p.owner_id, u, i.id, 6.17 + k * 0.012, 1.18 + k * 0.015, done]
+      );
+    }
+    await query('UPDATE properties SET field_verified_at = $2, field_verified_by = $3 WHERE id = $1', [p.id, done, admin?.id || null]);
+  }
+  // 3 visites planifiées
+  for (const [k, p] of props.slice(3, 6).entries()) {
+    const at = new Date();
+    at.setDate(at.getDate() + k);
+    at.setHours(9 + k * 2, 30, 0, 0);
+    await query(`INSERT INTO inspections(property_id, agent_id, scheduled_at, created_by) VALUES ($1,$2,$3,$2)`, [p.id, admin?.id || null, at]);
+  }
+  // Alertes de chercheurs
+  const ALERTS = [
+    ['+22890441122', 'rent', ['chambre_salon'], 'Adidogomé', null, 40000],
+    ['+22891553300', 'rent', ['appartement'], 'Agbalépédo', 60000, 120000],
+    ['+22893218877', 'rent', ['chambre'], null, null, 25000],
+    ['+22899004411', 'sale', ['terrain'], null, null, 15000000],
+    ['+22870112299', 'rent', ['boutique'], 'Hédzranawoé', null, 80000],
+    ['+22892667788', 'rent', ['maison'], 'Avédji', 80000, 200000],
+  ];
+  const zid = Object.fromEntries((await query('SELECT id, name FROM zones')).rows.map((z) => [z.name, z.id]));
+  for (const [wa, obj, types, zone, min, max] of ALERTS) {
+    await query(
+      `INSERT INTO alerts(whatsapp, objective, types, zone_id, budget_min, budget_max, is_demo, matches, created_at) VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8)`,
+      [wa, obj, types, zone ? zid[zone] || null : null, min, max, Math.floor(Math.random() * 3), new Date(Date.now() - Math.random() * 20 * DAY)]
+    );
+  }
+  // File WhatsApp : exemples à envoyer
+  const p0 = props[0];
+  const pub = (process.env.PUBLIC_URL || 'https://afe.eledji.com').replace(/\/$/, '');
+  await query(
+    `INSERT INTO notifications(kind, to_phone, to_name, body, property_id, is_demo, created_at) VALUES
+     ('alert_match', '+22892667788', NULL, $1, $2, true, now() - interval '35 minutes'),
+     ('availability', $3, $4, $5, $6, true, now() - interval '2 hours')`,
+    [
+      `Afé : un nouveau bien vérifié correspond à ton alerte.\n• ${p0.title} · ${p0.zone} · ${Number(p0.price).toLocaleString('fr-FR')} FCFA/mois\n  ${pub}/b/${p0.id}`,
+      p0.id,
+      props[1].whatsapp,
+      props[1].first_names,
+      `Bonjour ${props[1].first_names.split(' ')[0]}, ton bien « ${props[1].title} » est-il toujours libre ? Confirme-le dans l'app Afé (Mes biens → Toujours disponible).`,
+      props[1].id,
+    ]
+  );
+  await query(`INSERT INTO reports(property_id, reason, device_id, created_at) VALUES ($1, 'Déjà loué : le propriétaire m''a dit qu''il est occupé', 'demo-report', now() - interval '5 hours')`, [props[2].id]);
+  console.log('Démo v2 : visites, alertes, file WhatsApp');
 }
 
 export async function purgeDemo() {
+  await query('DELETE FROM alerts WHERE is_demo');
+  await query('DELETE FROM notifications WHERE is_demo');
+  await query(`DELETE FROM reports WHERE device_id LIKE 'demo-%'`);
   await query('DELETE FROM searches WHERE is_demo');
   await query('DELETE FROM visits WHERE is_demo');
   await query('DELETE FROM reservations WHERE is_demo');

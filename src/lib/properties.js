@@ -49,6 +49,9 @@ export async function searchProperties(f, { statuses = ['published'], ownerId = 
   if (f.types?.length) add('p.type = ANY(?)', f.types);
   if (f.zoneId) add('p.zone_id = ?', f.zoneId);
   if (f.city) add('z.city = ?', f.city);
+  if (f.cities?.length) add('z.city = ANY(?)', f.cities);
+  // Annonces non reconfirmées depuis trop longtemps : masquées du public
+  if (f.hideStale) where.push(`(p.is_demo OR COALESCE(p.availability_confirmed_at, p.published_at, p.updated_at) > now() - interval '${Number(f.hideStale)} days')`);
   if (f.minPrice != null) add('p.price >= ?', f.minPrice);
   if (f.maxPrice != null) add('p.price <= ?', f.maxPrice);
   if (f.minBedrooms) add('p.bedrooms >= ?', f.minBedrooms);

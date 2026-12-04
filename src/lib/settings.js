@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS = {
   teamWhatsapp: config.teamWhatsapp,
   teamEmail: config.teamEmail,
   minRentBudget: 10000,
+  prices: { reservationRent: 2000, reservationSale: 5000, boost7: 3000, boost30: 10000 },
   reservationAutoMessage:
     "Bonjour {prenom}, Afé a bien reçu ta demande pour « {bien} ». Notre équipe vérifie la disponibilité et te recontacte sous 24 h. Merci de ta patience !",
 };

@@ -62,7 +62,8 @@ r.post('/admin/login', limiter, async (req, res) => {
   const b = parse(z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1) }), req.body);
   const a = await one('SELECT * FROM admins WHERE lower(email) = $1', [b.email]);
   if (!a || !(await bcrypt.compare(b.password, a.password_hash))) throw new HttpError(401, 'Email ou mot de passe incorrect');
-  res.json({ token: signToken({ role: 'admin', id: a.id }), admin: { id: a.id, name: a.name, email: a.email } });
+  if (a.active === false) throw new HttpError(403, 'Compte désactivé');
+  res.json({ token: signToken({ role: 'admin', id: a.id }), admin: { id: a.id, name: a.name, email: a.email, role: a.role || 'admin' } });
 });
 
 export default r;

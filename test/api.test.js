@@ -154,3 +154,85 @@ test('messagerie propriétaire ↔ admin et tableau de bord', async () => {
   assert.equal(d.body.reservations.done, 1);
   assert.equal(d.body.todo.pending_properties, 1);
 });
+
+test('voix : phrase en français transformée en filtres', async () => {
+  const r = await api().post('/api/voice/parse').send({ text: 'Je cherche une chambre salon à Adidogomé moins de 40 000' }).expect(200);
+  assert.equal(r.body.objective, 'rent');
+  assert.deepEqual(r.body.types, ['chambre_salon']);
+  assert.equal(r.body.zoneId, zoneId);
+  assert.equal(r.body.budgetMax, 40000);
+  const v = await api().post('/api/voice/parse').send({ text: 'acheter un terrain à Kpalimé 5 millions' }).expect(200);
+  assert.equal(v.body.objective, 'sale');
+  assert.equal(v.body.budgetMax, 5000000);
+});
+
+test('alertes : création, liste par appareil, rapprochement avec un nouveau bien', async () => {
+  const a = await api().post('/api/alerts').send({ whatsapp: '90112233', deviceId: 'dev-alert', objective: 'rent', types: [], zoneId }).expect(201);
+  const list = await api().get('/api/alerts?deviceId=dev-alert').expect(200);
+  assert.equal(list.body.length, 1);
+  await pool.query(`UPDATE alerts SET last_checked_at = now() - interval '1 day' WHERE id = $1`, [a.body.id]);
+  await pool.query(`UPDATE properties SET status = 'published', published_at = now(), availability_confirmed_at = now() WHERE id = $1`, [propertyId]);
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  const j = await api().post('/api/admin/jobs/run').set(auth).expect(200);
+  assert.ok(j.body.alerts >= 1);
+  const q = await api().get('/api/admin/notifications').set(auth).expect(200);
+  const n = q.body.find((x) => x.kind === 'alert_match');
+  assert.ok(n && n.waLink.startsWith('https://wa.me/22890112233'));
+  assert.match(n.body, /\/b\/\d+/);
+  await api().patch(`/api/admin/notifications/${n.id}`).set(auth).send({ status: 'sent' }).expect(200);
+});
+
+test('disponibilité : rappel après 14 jours, masqué après 21, reconfirmation', async () => {
+  await pool.query(`UPDATE properties SET status = 'published', availability_confirmed_at = now() - interval '22 days' WHERE id = $1`, [propertyId]);
+  let pub = await api().get('/api/properties').expect(200);
+  assert.ok(!pub.body.items.some((p) => p.id === propertyId));
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  const j = await api().post('/api/admin/jobs/run').set(auth).expect(200);
+  assert.ok(j.body.reminded >= 1);
+  await api().post(`/api/owner/properties/${propertyId}/confirm-available`).set('Authorization', `Bearer ${ownerToken}`).expect(200);
+  pub = await api().get('/api/properties').expect(200);
+  assert.ok(pub.body.items.some((p) => p.id === propertyId));
+});
+
+test('visite terrain : planifiée, photo géolocalisée obligatoire, badge « visité »', async () => {
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  const i = await api().post('/api/admin/inspections').set(auth).send({ propertyId, scheduledAt: new Date().toISOString() }).expect(201);
+  await api().patch(`/api/admin/inspections/${i.body.id}`).set(auth).send({ status: 'done', result: 'ok' }).expect(400);
+  await api().post(`/api/admin/inspections/${i.body.id}/photos`).set(auth).field('lat', '6.17').field('lng', '1.21').attach('file', PNG, { filename: 'v.png', contentType: 'image/png' }).expect(201);
+  await api().patch(`/api/admin/inspections/${i.body.id}`).set(auth).send({ status: 'done', result: 'ok', notes: 'Conforme' }).expect(200);
+  const d = await api().get(`/api/properties/${propertyId}`).expect(200);
+  assert.equal(d.body.fieldVerified, true);
+  const det = await api().get(`/api/admin/inspections/${i.body.id}`).set(auth).expect(200);
+  assert.equal(det.body.photoList[0].lat, 6.17);
+});
+
+test('paiements : désactivés sans clé FedaPay, prix réglables', async () => {
+  const c = await api().get('/api/payments/config').expect(200);
+  assert.equal(c.body.enabled, false);
+  assert.equal(c.body.prices.boost7, 3000);
+  await api().post(`/api/owner/properties/${propertyId}/boost`).set('Authorization', `Bearer ${ownerToken}`).send({ days: 7 }).expect(503);
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  const s = await api().put('/api/admin/settings').set(auth).send({ prices: { reservationRent: 2500, reservationSale: 5000, boost7: 3000, boost30: 10000 } }).expect(200);
+  assert.equal(s.body.prices.reservationRent, 2500);
+});
+
+test('équipe : création d’un agent, accès limité', async () => {
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  await api().post('/api/admin/team').set(auth).send({ name: 'Kossi Agent', email: 'agent@test.tg', role: 'agent', password: 'agentpass1' }).expect(201);
+  const l = await api().post('/api/auth/admin/login').send({ email: 'agent@test.tg', password: 'agentpass1' }).expect(200);
+  assert.equal(l.body.admin.role, 'agent');
+  const agent = { Authorization: `Bearer ${l.body.token}` };
+  await api().get('/api/admin/inspections').set(agent).expect(200);
+  await api().post('/api/admin/team').set(agent).send({ name: 'X', email: 'x@test.tg', password: 'abcdefgh' }).expect(403);
+  const q = await api().get('/api/admin/quality').set(auth).expect(200);
+  assert.ok(Array.isArray(q.body.stale));
+});
+
+test('web : accueil, fiche partageable, espace équipe', async () => {
+  const h = await api().get('/').expect(200);
+  assert.match(h.text, /Ton chez-toi/);
+  const b = await api().get(`/b/${propertyId}`).expect(200);
+  assert.match(b.text, /afe:\/\/property\//);
+  await api().get('/b/999999').expect(404);
+  await api().get('/api/nope').expect(404);
+});
